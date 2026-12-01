@@ -1,0 +1,46 @@
+name: Publish openGym personal edition
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: DuarteSantos8/openGym
+          ref: e4a68a94c42a3c17cbd560d66ce2e46a7048ab99
+          path: upstream
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: unzip -o openGym-source.zip -d upstream
+      - run: npm ci && npm run build
+        working-directory: upstream/frontend
+        env:
+          VITE_DEMO: '1'
+          VITE_PERSONAL: '1'
+      - run: |
+          node scripts/catalogue/stage-media.mjs frontend/dist
+          cp LICENSE NOTICE.md frontend/dist/
+        working-directory: upstream
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: upstream/frontend/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
